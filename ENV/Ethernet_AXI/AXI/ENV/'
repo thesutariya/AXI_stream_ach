@@ -1,0 +1,41 @@
+class axi_tx_monitor extends uvm_monitor;
+
+  `uvm_component_utils(axi_tx_monitor)
+
+  virtual axi_if vif;
+
+  // Analysis port to send captured data to mac_tx_monitor
+  uvm_analysis_port #(mac_tx_seqs_item) to_mac_tx_monitor_ap;
+
+  function new(string name, uvm_component parent);
+    super.new(name,parent);
+    to_mac_tx_monitor_ap = new("to_mac_tx_monitor_ap", this);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    if (!uvm_config_db#(virtual axi_if)::get(this, "", "vif", vif)) begin
+      `uvm_fatal("NOVIF", "Virtual interface not assigned")
+    end
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    mac_tx_seqs_item tr;
+    forever begin
+      @(posedge vif.clk);
+      if (vif.valid) begin
+        tr = mac_tx_seqs_item::type_id::create("tr");
+        tr.addr = vif.addr;
+        foreach(tr.data[i])
+          tr.data[i] = vif.data[i];
+      //  tr.ctrl_bit = vif.ctrl_bit;
+      //  tr.length = vif.length;
+
+        `uvm_info("axi_tx_monitor", $sformatf("Captured AXI TX transaction: %p", tr), UVM_MEDIUM)
+        to_mac_tx_monitor_ap.write(tr);
+      end
+    end
+  endtask
+
+endclass
+
